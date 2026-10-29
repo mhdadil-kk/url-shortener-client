@@ -26,6 +26,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                     setUser(response.data.user);
                 }
             } catch {
+                localStorage.removeItem('token');
                 setUser(null);
             } finally {
                 setIsLoading(false);
@@ -37,8 +38,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const login = async (email: string, password: string): Promise<void> => {
         const response = await api.auth.login({ email, password });
-        if (response.data && response.data.user) {
-            setUser(response.data.user);
+        if (response.data) {
+            if (response.data.token) {
+                localStorage.setItem('token', response.data.token);
+            }
+            if (response.data.user) {
+                setUser(response.data.user);
+            }
         }
     };
 
@@ -48,8 +54,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const verifyOtp = async (email: string, otp: string): Promise<void> => {
         const response = await api.auth.verifyOtp({ email, otp });
-        if (response.data && response.data.user) {
-            setUser(response.data.user);
+        if (response.data) {
+            if (response.data.token) {
+                localStorage.setItem('token', response.data.token);
+            }
+            if (response.data.user) {
+                setUser(response.data.user);
+            }
         }
     };
 
@@ -57,6 +68,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         try {
             await api.auth.logout();
         } finally {
+            localStorage.removeItem('token');
             setUser(null);
         }
     };
