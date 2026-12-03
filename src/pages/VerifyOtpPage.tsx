@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { KeyRound, RotateCw } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import { api, ApiClientError } from '../services/api';
+import { useAuth } from '../hooks/useAuth';
+import { ApiClientError } from '../utils/errors';
 
 export const VerifyOtpPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -15,7 +15,7 @@ export const VerifyOtpPage: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [cooldown, setCooldown] = useState(60);
 
-  const { verifyOtp } = useAuth();
+  const { verifyOtp, resendOtp } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -52,8 +52,8 @@ export const VerifyOtpPage: React.FC = () => {
     setSuccess(null);
 
     try {
-      await api.auth.resendOtp(email);
-      setSuccess('A new verification code has been sent!');
+      const message = await resendOtp(email);
+      setSuccess(message);
       setCooldown(60);
     } catch (err: unknown) {
       if (err instanceof ApiClientError) {
@@ -121,7 +121,7 @@ export const VerifyOtpPage: React.FC = () => {
               pattern="\d{6}"
               placeholder="123456"
               value={otp}
-              onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))} // numbers only
+              onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
               style={{
                 fontSize: '1.75rem',
                 letterSpacing: '0.45rem',

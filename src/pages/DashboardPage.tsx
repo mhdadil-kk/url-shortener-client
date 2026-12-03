@@ -1,62 +1,26 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Copy, Check, Trash2, ExternalLink, PlusCircle, Link as LinkIcon, BarChart2 } from 'lucide-react';
-import type { Url } from '../types';
-import { api, ApiClientError } from '../services/api';
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
+import { useUrls } from '../hooks/useUrls';
 
 export const DashboardPage: React.FC = () => {
-  const [urls, setUrls] = useState<Url[]>([]);
   const [originalUrl, setOriginalUrl] = useState('');
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetchUrls();
-  }, []);
-
-  const fetchUrls = async () => {
-    setIsLoading(true);
-    try {
-      const response = await api.urls.getAll();
-      if (response.data?.urls) {
-        setUrls(response.data.urls);
-      }
-    } catch (err: unknown) {
-      if (err instanceof ApiClientError) {
-        setError(err.message);
-      } else {
-        setError('Failed to load your URLs.');
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const {
+    urls,
+    isLoading,
+    isSubmitting,
+    error,
+    success,
+    copiedId,
+    createUrl,
+    deleteUrl,
+    copyShortUrl,
+  } = useUrls();
 
   const handleCreateUrl = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
-    setSuccess(null);
-    setIsSubmitting(true);
-
-    try {
-      const response = await api.urls.create(originalUrl);
-      if (response.data?.url) {
-        setUrls((prev) => [response.data!.url, ...prev]);
-        setOriginalUrl('');
-        setSuccess('Short URL generated successfully!');
-      }
-    } catch (err: unknown) {
-      if (err instanceof ApiClientError) {
-        setError(err.message);
-      } else {
-        setError('Failed to create short URL.');
-      }
-    } finally {
-      setIsSubmitting(false);
+    const created = await createUrl(originalUrl);
+    if (created) {
+      setOriginalUrl('');
     }
   };
 
@@ -65,33 +29,11 @@ export const DashboardPage: React.FC = () => {
       return;
     }
 
-    try {
-      await api.urls.delete(id);
-      setUrls((prev) => prev.filter((u) => u._id !== id));
-      setSuccess('URL deleted successfully.');
-    } catch (err: unknown) {
-      if (err instanceof ApiClientError) {
-        setError(err.message);
-      } else {
-        setError('Failed to delete URL.');
-      }
-    }
-  };
-
-  const handleCopy = async (id: string, shortCode: string) => {
-    const fullShortUrl = `${API_BASE_URL}/s/${shortCode}`;
-    try {
-      await navigator.clipboard.writeText(fullShortUrl);
-      setCopiedId(id);
-      setTimeout(() => setCopiedId(null), 2000);
-    } catch {
-      setError('Failed to copy to clipboard.');
-    }
+    await deleteUrl(id);
   };
 
   return (
     <div className="container">
-     
       <div style={{ marginBottom: '2rem' }}>
         <h1 style={{ fontSize: '1.75rem', fontWeight: 700, marginBottom: '0.5rem' }}>
           Your Shortened Links
@@ -146,12 +88,11 @@ export const DashboardPage: React.FC = () => {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             {urls.map((url) => {
-              const fullShortUrl = `${API_BASE_URL}/s/${url.shortCode}`;
-              const isCopied = copiedId === url._id;
+              const isCopied = copiedId === url.id;
 
               return (
                 <div
-                  key={url._id}
+                  key={url.id}
                   className="card"
                   style={{
                     display: 'flex',
@@ -164,7 +105,7 @@ export const DashboardPage: React.FC = () => {
                   <div style={{ flex: '1', minWidth: '260px', overflow: 'hidden' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
                       <a
-                        href={fullShortUrl}
+                        href={url.shortUrl}
                         target="_blank"
                         rel="noreferrer"
                         style={{
@@ -174,7 +115,7 @@ export const DashboardPage: React.FC = () => {
                           textDecoration: 'none',
                         }}
                       >
-                        {fullShortUrl}
+                        {url.shortUrl}
                       </a>
                       <ExternalLink size={14} color="var(--primary)" />
                     </div>
@@ -216,7 +157,7 @@ export const DashboardPage: React.FC = () => {
                       <span>{url.clicks} clicks</span>
                     </div>
                     <button
-                      onClick={() => handleCopy(url._id, url.shortCode)}
+                      onClick={() => void copyShortUrl(url.id, url.shortUrl)}
                       className={`btn ${isCopied ? 'btn-primary' : 'btn-outline'}`}
                       style={{ padding: '0.5rem 0.75rem', fontSize: '0.85rem' }}
                       title="Copy short link"
@@ -226,7 +167,7 @@ export const DashboardPage: React.FC = () => {
                     </button>
 
                     <button
-                      onClick={() => handleDeleteUrl(url._id)}
+                      onClick={() => void handleDeleteUrl(url.id)}
                       className="btn btn-outline"
                       style={{ padding: '0.5rem 0.65rem', color: 'var(--danger)', borderColor: '#fecaca' }}
                       title="Delete link"
